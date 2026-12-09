@@ -244,6 +244,7 @@ resource "infradots_agent_skill" "test_skill" {
   name              = "test-skill-${local.run_id}"
   display_name      = "Test Skill"
   description       = "Integration test skill"
+  instructions      = "Integration test skill. Do nothing."
   enabled           = true
   config            = jsonencode({ model = "claude-sonnet-4-6", temperature = 0.5 })
 }
