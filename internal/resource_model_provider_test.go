@@ -151,7 +151,7 @@ func TestModelProviderResource_UpdateOnlySendsWhatChanged(t *testing.T) {
 
 func TestOrganizationModelProviderResource_PointsAnOrganizationAtItsProvider(t *testing.T) {
 	transport := &recordingTransport{respond: func(*http.Request) (int, string) {
-		return http.StatusOK, `{"id": "org-1", "name": "acme", "model_provider": "mp-1", "allow_platform_fallback": false}`
+		return http.StatusOK, `{"id": "org-1", "name": "acme", "settings": {"model_provider": "mp-1", "allow_platform_fallback": false}}`
 	}}
 	r := &OrganizationModelProviderResource{provider: testProvider(transport)}
 	ctx := context.Background()
@@ -169,8 +169,9 @@ func TestOrganizationModelProviderResource_PointsAnOrganizationAtItsProvider(t *
 	r.Create(ctx, req, &resp)
 	require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
 
-	assert.Equal(t, "mp-1", transport.requests[0].Body["model_provider"])
-	assert.Equal(t, false, transport.requests[0].Body["allow_platform_fallback"])
+	orgSettings := transport.requests[0].Body["settings"].(map[string]any)
+	assert.Equal(t, "mp-1", orgSettings["model_provider"])
+	assert.Equal(t, false, orgSettings["allow_platform_fallback"])
 
 	var state OrganizationModelProviderResourceModel
 	require.Empty(t, resp.State.Get(ctx, &state))
@@ -181,7 +182,7 @@ func TestOrganizationModelProviderResource_PointsAnOrganizationAtItsProvider(t *
 // Destroying it sends the organization's model calls back to InfraDots' own account.
 func TestOrganizationModelProviderResource_DeleteClearsTheProvider(t *testing.T) {
 	transport := &recordingTransport{respond: func(*http.Request) (int, string) {
-		return http.StatusOK, `{"id": "org-1", "name": "acme", "model_provider": null, "allow_platform_fallback": false}`
+		return http.StatusOK, `{"id": "org-1", "name": "acme", "settings": {"model_provider": null, "allow_platform_fallback": false}}`
 	}}
 	r := &OrganizationModelProviderResource{provider: testProvider(transport)}
 	ctx := context.Background()
@@ -201,13 +202,13 @@ func TestOrganizationModelProviderResource_DeleteClearsTheProvider(t *testing.T)
 	require.False(t, resp.Diagnostics.HasError(), resp.Diagnostics)
 
 	assert.Equal(t, http.MethodPatch, transport.requests[0].Method)
-	assert.Nil(t, transport.requests[0].Body["model_provider"])
+	assert.Nil(t, transport.requests[0].Body["settings"].(map[string]any)["model_provider"])
 }
 
 // A Read that finds the provider cleared outside Terraform drops the resource rather than fighting it.
 func TestOrganizationModelProviderResource_ReadForgetsAClearedProvider(t *testing.T) {
 	transport := &recordingTransport{respond: func(*http.Request) (int, string) {
-		return http.StatusOK, `{"id": "org-1", "name": "acme", "model_provider": null, "allow_platform_fallback": false}`
+		return http.StatusOK, `{"id": "org-1", "name": "acme", "settings": {"model_provider": null, "allow_platform_fallback": false}}`
 	}}
 	r := &OrganizationModelProviderResource{provider: testProvider(transport)}
 	ctx := context.Background()

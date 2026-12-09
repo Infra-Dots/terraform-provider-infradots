@@ -47,6 +47,10 @@ type OrganizationModelProviderResourceModel struct {
 // organizationModelProviderRequest sets (an id) or clears (nil, sent as null) the organization's
 // model provider, and carries the fallback choice that goes with it.
 type organizationModelProviderRequest struct {
+	Settings organizationModelProviderSettings `json:"settings"`
+}
+
+type organizationModelProviderSettings struct {
 	ModelProvider         *string `json:"model_provider"`
 	AllowPlatformFallback *bool   `json:"allow_platform_fallback,omitempty"`
 }
@@ -146,7 +150,7 @@ func (r *OrganizationModelProviderResource) set(data *OrganizationModelProviderR
 	providerID := data.ModelProviderID.ValueString()
 	fallback := data.AllowPlatformFallback.ValueBool()
 	org, found, err := r.do(http.MethodPatch, data.OrganizationName.ValueString(),
-		organizationModelProviderRequest{ModelProvider: &providerID, AllowPlatformFallback: &fallback})
+		organizationModelProviderRequest{Settings: organizationModelProviderSettings{ModelProvider: &providerID, AllowPlatformFallback: &fallback}})
 	if err != nil {
 		return err
 	}
@@ -154,8 +158,8 @@ func (r *OrganizationModelProviderResource) set(data *OrganizationModelProviderR
 		return fmt.Errorf("organization %q not found", data.OrganizationName.ValueString())
 	}
 	data.ID = types.StringValue(data.OrganizationName.ValueString())
-	data.ModelProviderID = types.StringPointerValue(org.ModelProvider)
-	data.AllowPlatformFallback = types.BoolValue(org.AllowPlatformFallback)
+	data.ModelProviderID = types.StringPointerValue(org.Settings.ModelProvider)
+	data.AllowPlatformFallback = types.BoolValue(org.Settings.AllowPlatformFallback)
 	return nil
 }
 
@@ -184,13 +188,13 @@ func (r *OrganizationModelProviderResource) Read(ctx context.Context, req resour
 		return
 	}
 	// The organization is gone, or its model provider was cleared outside Terraform: nothing to manage.
-	if !found || org.ModelProvider == nil {
+	if !found || org.Settings.ModelProvider == nil {
 		resp.State.RemoveResource(ctx)
 		return
 	}
 	data.ID = types.StringValue(data.OrganizationName.ValueString())
-	data.ModelProviderID = types.StringValue(*org.ModelProvider)
-	data.AllowPlatformFallback = types.BoolValue(org.AllowPlatformFallback)
+	data.ModelProviderID = types.StringValue(*org.Settings.ModelProvider)
+	data.AllowPlatformFallback = types.BoolValue(org.Settings.AllowPlatformFallback)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -217,7 +221,7 @@ func (r *OrganizationModelProviderResource) Delete(ctx context.Context, req reso
 	// fallback setting goes back to its default, since there is no longer anything to fall back from.
 	fallback := false
 	if _, _, err := r.do(http.MethodPatch, data.OrganizationName.ValueString(),
-		organizationModelProviderRequest{AllowPlatformFallback: &fallback}); err != nil {
+		organizationModelProviderRequest{Settings: organizationModelProviderSettings{AllowPlatformFallback: &fallback}}); err != nil {
 		resp.Diagnostics.AddError("Error clearing the organization's model provider", err.Error())
 	}
 }

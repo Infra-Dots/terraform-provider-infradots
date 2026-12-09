@@ -43,6 +43,10 @@ type OrganizationAgentPoolResourceModel struct {
 
 // organizationAgentPoolRequest sets (an id) or clears (nil, sent as null) the organization's agent pool.
 type organizationAgentPoolRequest struct {
+	Settings organizationAgentPoolSettings `json:"settings"`
+}
+
+type organizationAgentPoolSettings struct {
 	AgentPool *string `json:"agent_pool"`
 }
 
@@ -129,7 +133,7 @@ func (r *OrganizationAgentPoolResource) do(method, organizationName string, body
 // set points the organization at the configured pool and records what the API answered.
 func (r *OrganizationAgentPoolResource) set(data *OrganizationAgentPoolResourceModel) error {
 	poolID := data.AgentPoolID.ValueString()
-	org, found, err := r.do(http.MethodPatch, data.OrganizationName.ValueString(), organizationAgentPoolRequest{AgentPool: &poolID})
+	org, found, err := r.do(http.MethodPatch, data.OrganizationName.ValueString(), organizationAgentPoolRequest{Settings: organizationAgentPoolSettings{AgentPool: &poolID}})
 	if err != nil {
 		return err
 	}
@@ -137,7 +141,7 @@ func (r *OrganizationAgentPoolResource) set(data *OrganizationAgentPoolResourceM
 		return fmt.Errorf("organization %q not found", data.OrganizationName.ValueString())
 	}
 	data.ID = types.StringValue(data.OrganizationName.ValueString())
-	data.AgentPoolID = types.StringPointerValue(org.AgentPool)
+	data.AgentPoolID = types.StringPointerValue(org.Settings.AgentPool)
 	return nil
 }
 
@@ -166,12 +170,12 @@ func (r *OrganizationAgentPoolResource) Read(ctx context.Context, req resource.R
 		return
 	}
 	// The organization is gone, or its agent pool was cleared outside Terraform: nothing to manage.
-	if !found || org.AgentPool == nil {
+	if !found || org.Settings.AgentPool == nil {
 		resp.State.RemoveResource(ctx)
 		return
 	}
 	data.ID = types.StringValue(data.OrganizationName.ValueString())
-	data.AgentPoolID = types.StringValue(*org.AgentPool)
+	data.AgentPoolID = types.StringValue(*org.Settings.AgentPool)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

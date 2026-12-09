@@ -136,7 +136,7 @@ func orgAgentPoolResource(t *testing.T, respond func(*http.Request) (int, string
 
 func TestOrganizationAgentPool_SetsTheOrganizationsPool(t *testing.T) {
 	r, transport, schemaResp := orgAgentPoolResource(t, func(*http.Request) (int, string) {
-		return http.StatusOK, `{"id": "org-uuid", "name": "acme", "agent_pool": "pool-1"}`
+		return http.StatusOK, `{"id": "org-uuid", "name": "acme", "settings": {"agent_pool": "pool-1"}}`
 	})
 	ctx := context.Background()
 	plan := OrganizationAgentPoolResourceModel{OrganizationName: types.StringValue("acme"), AgentPoolID: types.StringValue("pool-1")}
@@ -149,7 +149,7 @@ func TestOrganizationAgentPool_SetsTheOrganizationsPool(t *testing.T) {
 	require.Len(t, transport.requests, 1)
 	assert.Equal(t, http.MethodPatch, transport.requests[0].Method)
 	assert.Equal(t, "/api/organizations/acme/", transport.requests[0].Path)
-	assert.Equal(t, map[string]any{"agent_pool": "pool-1"}, transport.requests[0].Body)
+	assert.Equal(t, map[string]any{"settings": map[string]any{"agent_pool": "pool-1"}}, transport.requests[0].Body)
 	var state OrganizationAgentPoolResourceModel
 	require.Empty(t, resp.State.Get(ctx, &state))
 	assert.Equal(t, "acme", state.ID.ValueString())
@@ -158,7 +158,7 @@ func TestOrganizationAgentPool_SetsTheOrganizationsPool(t *testing.T) {
 
 func TestOrganizationAgentPool_ClearedOutsideTerraformLeavesState(t *testing.T) {
 	r, _, schemaResp := orgAgentPoolResource(t, func(*http.Request) (int, string) {
-		return http.StatusOK, `{"id": "org-uuid", "name": "acme", "agent_pool": null}`
+		return http.StatusOK, `{"id": "org-uuid", "name": "acme", "settings": {"agent_pool": null}}`
 	})
 	ctx := context.Background()
 	state := OrganizationAgentPoolResourceModel{ID: types.StringValue("acme"), OrganizationName: types.StringValue("acme"),
@@ -173,7 +173,7 @@ func TestOrganizationAgentPool_ClearedOutsideTerraformLeavesState(t *testing.T) 
 
 func TestOrganizationAgentPool_DestroyClearsThePool(t *testing.T) {
 	r, transport, schemaResp := orgAgentPoolResource(t, func(*http.Request) (int, string) {
-		return http.StatusOK, `{"id": "org-uuid", "name": "acme", "agent_pool": null}`
+		return http.StatusOK, `{"id": "org-uuid", "name": "acme", "settings": {"agent_pool": null}}`
 	})
 	ctx := context.Background()
 	state := OrganizationAgentPoolResourceModel{ID: types.StringValue("acme"), OrganizationName: types.StringValue("acme"),
@@ -186,8 +186,9 @@ func TestOrganizationAgentPool_DestroyClearsThePool(t *testing.T) {
 
 	require.Len(t, transport.requests, 1)
 	assert.Equal(t, http.MethodPatch, transport.requests[0].Method)
-	assert.Contains(t, transport.requests[0].Body, "agent_pool")
-	assert.Nil(t, transport.requests[0].Body["agent_pool"])
+	orgSettings := transport.requests[0].Body["settings"].(map[string]any)
+	assert.Contains(t, orgSettings, "agent_pool")
+	assert.Nil(t, orgSettings["agent_pool"])
 }
 
 func TestOrganizationAgentPool_ReportsARefusal(t *testing.T) {

@@ -47,22 +47,27 @@ type OrganizationResourceModel struct {
 }
 
 type OrganizationAPIResponse struct {
-	ID                               string         `json:"id"`
-	Name                             string         `json:"name"`
-	Members                          []Member       `json:"members"`
-	CreatedAt                        time.Time      `json:"created_at"`
-	UpdatedAt                        time.Time      `json:"updated_at"`
-	Subscription                     map[string]any `json:"subscription"`
-	Tags                             map[string]any `json:"tags"`
-	Teams                            []Team         `json:"teams"`
-	ExecutionMode                    string         `json:"execution_mode"`
-	AgentsEnabled                    bool           `json:"agents_enabled"`
-	DriftDetectionEnabled            bool           `json:"drift_detection_enabled"`
-	RemedyDrift                      bool           `json:"remedy_drift"`
-	AutoImplementChanges             bool           `json:"auto_implement_changes"`
-	ReviewBlockingSeverity           string         `json:"review_blocking_severity"`
-	ApprovalReminderIntervalHours    *int64         `json:"approval_reminder_interval_hours"`
-	WorkspaceInterconnectionsEnabled bool           `json:"workspace_interconnections_enabled"`
+	ID           string                  `json:"id"`
+	Name         string                  `json:"name"`
+	Members      []Member                `json:"members"`
+	CreatedAt    time.Time               `json:"created_at"`
+	UpdatedAt    time.Time               `json:"updated_at"`
+	Subscription map[string]any          `json:"subscription"`
+	Tags         map[string]any          `json:"tags"`
+	Teams        []Team                  `json:"teams"`
+	Settings     OrganizationSettingsAPI `json:"settings"`
+}
+
+// OrganizationSettingsAPI is the configuration object the API nests under "settings".
+type OrganizationSettingsAPI struct {
+	ExecutionMode                    string `json:"execution_mode"`
+	AgentsEnabled                    bool   `json:"agents_enabled"`
+	DriftDetectionEnabled            bool   `json:"drift_detection_enabled"`
+	RemedyDrift                      bool   `json:"remedy_drift"`
+	AutoImplementChanges             bool   `json:"auto_implement_changes"`
+	ReviewBlockingSeverity           string `json:"review_blocking_severity"`
+	ApprovalReminderIntervalHours    *int64 `json:"approval_reminder_interval_hours"`
+	WorkspaceInterconnectionsEnabled bool   `json:"workspace_interconnections_enabled"`
 	// Managed by infradots_organization_agent_pool; read by the organization data source.
 	AgentPool *string `json:"agent_pool"`
 	// Managed by infradots_organization_model_provider, for the same reason.
@@ -79,16 +84,21 @@ type Team struct {
 }
 
 type OrganizationUpdateRequest struct {
-	Name                             string         `json:"name,omitempty"`
-	ExecutionMode                    string         `json:"execution_mode,omitempty"`
-	AgentsEnabled                    bool           `json:"agents_enabled,omitempty"`
-	Tags                             map[string]any `json:"tags,omitempty"`
-	DriftDetectionEnabled            *bool          `json:"drift_detection_enabled,omitempty"`
-	RemedyDrift                      *bool          `json:"remedy_drift,omitempty"`
-	AutoImplementChanges             *bool          `json:"auto_implement_changes,omitempty"`
-	ReviewBlockingSeverity           string         `json:"review_blocking_severity,omitempty"`
-	ApprovalReminderIntervalHours    *int64         `json:"approval_reminder_interval_hours,omitempty"`
-	WorkspaceInterconnectionsEnabled *bool          `json:"workspace_interconnections_enabled,omitempty"`
+	Name     string                      `json:"name,omitempty"`
+	Tags     map[string]any              `json:"tags,omitempty"`
+	Settings *OrganizationSettingsUpdate `json:"settings,omitempty"`
+}
+
+// OrganizationSettingsUpdate carries only the settings keys being changed.
+type OrganizationSettingsUpdate struct {
+	ExecutionMode                    string `json:"execution_mode,omitempty"`
+	AgentsEnabled                    bool   `json:"agents_enabled,omitempty"`
+	DriftDetectionEnabled            *bool  `json:"drift_detection_enabled,omitempty"`
+	RemedyDrift                      *bool  `json:"remedy_drift,omitempty"`
+	AutoImplementChanges             *bool  `json:"auto_implement_changes,omitempty"`
+	ReviewBlockingSeverity           string `json:"review_blocking_severity,omitempty"`
+	ApprovalReminderIntervalHours    *int64 `json:"approval_reminder_interval_hours,omitempty"`
+	WorkspaceInterconnectionsEnabled *bool  `json:"workspace_interconnections_enabled,omitempty"`
 }
 
 // Agent review finding severities, most severe first. A threshold blocks itself and everything before it.
@@ -98,10 +108,10 @@ const defaultReviewBlockingSeverity = "warning"
 
 // reviewBlockingSeverity is the organization's setting, or the default from an API that predates it.
 func reviewBlockingSeverity(organization OrganizationAPIResponse) string {
-	if organization.ReviewBlockingSeverity == "" {
+	if organization.Settings.ReviewBlockingSeverity == "" {
 		return defaultReviewBlockingSeverity
 	}
-	return organization.ReviewBlockingSeverity
+	return organization.Settings.ReviewBlockingSeverity
 }
 
 type OrganizationResource struct {
@@ -219,19 +229,21 @@ func (r *OrganizationResource) Create(ctx context.Context, req resource.CreateRe
 	workspaceInterconnections := data.WorkspaceInterconnectionsEnabled.ValueBool()
 
 	createReq := OrganizationUpdateRequest{
-		Name:                             data.Name.ValueString(),
-		ExecutionMode:                    data.ExecutionMode.ValueString(),
-		AgentsEnabled:                    data.AgentsEnabled.ValueBool(),
-		DriftDetectionEnabled:            &driftDetection,
-		RemedyDrift:                      &remedyDrift,
-		AutoImplementChanges:             &autoImplement,
-		ReviewBlockingSeverity:           data.ReviewBlockingSeverity.ValueString(),
-		WorkspaceInterconnectionsEnabled: &workspaceInterconnections,
+		Name: data.Name.ValueString(),
+		Settings: &OrganizationSettingsUpdate{
+			ExecutionMode:                    data.ExecutionMode.ValueString(),
+			AgentsEnabled:                    data.AgentsEnabled.ValueBool(),
+			DriftDetectionEnabled:            &driftDetection,
+			RemedyDrift:                      &remedyDrift,
+			AutoImplementChanges:             &autoImplement,
+			ReviewBlockingSeverity:           data.ReviewBlockingSeverity.ValueString(),
+			WorkspaceInterconnectionsEnabled: &workspaceInterconnections,
+		},
 	}
 
 	if !data.ApprovalReminderIntervalHours.IsNull() && !data.ApprovalReminderIntervalHours.IsUnknown() {
 		v := data.ApprovalReminderIntervalHours.ValueInt64()
-		createReq.ApprovalReminderIntervalHours = &v
+		createReq.Settings.ApprovalReminderIntervalHours = &v
 	}
 
 	if !data.Tags.IsNull() && !data.Tags.IsUnknown() {
@@ -295,16 +307,16 @@ func (r *OrganizationResource) Create(ctx context.Context, req resource.CreateRe
 	data.ID = types.StringValue(organization.ID)
 	data.CreatedAt = types.StringValue(organization.CreatedAt.Format(time.RFC3339))
 	data.UpdatedAt = types.StringValue(organization.UpdatedAt.Format(time.RFC3339))
-	data.ExecutionMode = types.StringValue(strings.ToLower(organization.ExecutionMode))
-	data.AgentsEnabled = types.BoolValue(organization.AgentsEnabled)
-	data.DriftDetectionEnabled = types.BoolValue(organization.DriftDetectionEnabled)
-	data.RemedyDrift = types.BoolValue(organization.RemedyDrift)
-	data.AutoImplementChanges = types.BoolValue(organization.AutoImplementChanges)
+	data.ExecutionMode = types.StringValue(strings.ToLower(organization.Settings.ExecutionMode))
+	data.AgentsEnabled = types.BoolValue(organization.Settings.AgentsEnabled)
+	data.DriftDetectionEnabled = types.BoolValue(organization.Settings.DriftDetectionEnabled)
+	data.RemedyDrift = types.BoolValue(organization.Settings.RemedyDrift)
+	data.AutoImplementChanges = types.BoolValue(organization.Settings.AutoImplementChanges)
 	data.ReviewBlockingSeverity = types.StringValue(reviewBlockingSeverity(organization))
-	data.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.WorkspaceInterconnectionsEnabled)
+	data.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.Settings.WorkspaceInterconnectionsEnabled)
 
-	if organization.ApprovalReminderIntervalHours != nil {
-		data.ApprovalReminderIntervalHours = types.Int64Value(*organization.ApprovalReminderIntervalHours)
+	if organization.Settings.ApprovalReminderIntervalHours != nil {
+		data.ApprovalReminderIntervalHours = types.Int64Value(*organization.Settings.ApprovalReminderIntervalHours)
 	} else {
 		data.ApprovalReminderIntervalHours = types.Int64Null()
 	}
@@ -375,16 +387,16 @@ func (r *OrganizationResource) Read(ctx context.Context, req resource.ReadReques
 	data.Name = types.StringValue(organization.Name)
 	data.CreatedAt = types.StringValue(organization.CreatedAt.Format(time.RFC3339))
 	data.UpdatedAt = types.StringValue(organization.UpdatedAt.Format(time.RFC3339))
-	data.ExecutionMode = types.StringValue(organization.ExecutionMode)
-	data.AgentsEnabled = types.BoolValue(organization.AgentsEnabled)
-	data.DriftDetectionEnabled = types.BoolValue(organization.DriftDetectionEnabled)
-	data.RemedyDrift = types.BoolValue(organization.RemedyDrift)
-	data.AutoImplementChanges = types.BoolValue(organization.AutoImplementChanges)
+	data.ExecutionMode = types.StringValue(organization.Settings.ExecutionMode)
+	data.AgentsEnabled = types.BoolValue(organization.Settings.AgentsEnabled)
+	data.DriftDetectionEnabled = types.BoolValue(organization.Settings.DriftDetectionEnabled)
+	data.RemedyDrift = types.BoolValue(organization.Settings.RemedyDrift)
+	data.AutoImplementChanges = types.BoolValue(organization.Settings.AutoImplementChanges)
 	data.ReviewBlockingSeverity = types.StringValue(reviewBlockingSeverity(organization))
-	data.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.WorkspaceInterconnectionsEnabled)
+	data.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.Settings.WorkspaceInterconnectionsEnabled)
 
-	if organization.ApprovalReminderIntervalHours != nil {
-		data.ApprovalReminderIntervalHours = types.Int64Value(*organization.ApprovalReminderIntervalHours)
+	if organization.Settings.ApprovalReminderIntervalHours != nil {
+		data.ApprovalReminderIntervalHours = types.Int64Value(*organization.Settings.ApprovalReminderIntervalHours)
 	} else {
 		data.ApprovalReminderIntervalHours = types.Int64Null()
 	}
@@ -418,48 +430,48 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	updateReq := OrganizationUpdateRequest{}
+	updateReq := OrganizationUpdateRequest{Settings: &OrganizationSettingsUpdate{}}
 
 	if !plan.Name.Equal(state.Name) {
 		updateReq.Name = plan.Name.ValueString()
 	}
 
 	if !plan.ExecutionMode.Equal(state.ExecutionMode) {
-		updateReq.ExecutionMode = plan.ExecutionMode.ValueString()
+		updateReq.Settings.ExecutionMode = plan.ExecutionMode.ValueString()
 	}
 
 	if !plan.AgentsEnabled.Equal(state.AgentsEnabled) {
-		updateReq.AgentsEnabled = plan.AgentsEnabled.ValueBool()
+		updateReq.Settings.AgentsEnabled = plan.AgentsEnabled.ValueBool()
 	}
 
 	if !plan.DriftDetectionEnabled.Equal(state.DriftDetectionEnabled) {
 		v := plan.DriftDetectionEnabled.ValueBool()
-		updateReq.DriftDetectionEnabled = &v
+		updateReq.Settings.DriftDetectionEnabled = &v
 	}
 
 	if !plan.RemedyDrift.Equal(state.RemedyDrift) {
 		v := plan.RemedyDrift.ValueBool()
-		updateReq.RemedyDrift = &v
+		updateReq.Settings.RemedyDrift = &v
 	}
 
 	if !plan.AutoImplementChanges.Equal(state.AutoImplementChanges) {
 		v := plan.AutoImplementChanges.ValueBool()
-		updateReq.AutoImplementChanges = &v
+		updateReq.Settings.AutoImplementChanges = &v
 	}
 
 	if !plan.ReviewBlockingSeverity.Equal(state.ReviewBlockingSeverity) {
-		updateReq.ReviewBlockingSeverity = plan.ReviewBlockingSeverity.ValueString()
+		updateReq.Settings.ReviewBlockingSeverity = plan.ReviewBlockingSeverity.ValueString()
 	}
 
 	if !plan.WorkspaceInterconnectionsEnabled.Equal(state.WorkspaceInterconnectionsEnabled) {
 		v := plan.WorkspaceInterconnectionsEnabled.ValueBool()
-		updateReq.WorkspaceInterconnectionsEnabled = &v
+		updateReq.Settings.WorkspaceInterconnectionsEnabled = &v
 	}
 
 	if !plan.ApprovalReminderIntervalHours.Equal(state.ApprovalReminderIntervalHours) {
 		if !plan.ApprovalReminderIntervalHours.IsNull() && !plan.ApprovalReminderIntervalHours.IsUnknown() {
 			v := plan.ApprovalReminderIntervalHours.ValueInt64()
-			updateReq.ApprovalReminderIntervalHours = &v
+			updateReq.Settings.ApprovalReminderIntervalHours = &v
 		}
 	}
 
@@ -525,16 +537,16 @@ func (r *OrganizationResource) Update(ctx context.Context, req resource.UpdateRe
 	plan.Name = types.StringValue(organization.Name)
 	plan.CreatedAt = types.StringValue(organization.CreatedAt.Format(time.RFC3339))
 	plan.UpdatedAt = types.StringValue(organization.UpdatedAt.Format(time.RFC3339))
-	plan.ExecutionMode = types.StringValue(organization.ExecutionMode)
-	plan.AgentsEnabled = types.BoolValue(organization.AgentsEnabled)
-	plan.DriftDetectionEnabled = types.BoolValue(organization.DriftDetectionEnabled)
-	plan.RemedyDrift = types.BoolValue(organization.RemedyDrift)
-	plan.AutoImplementChanges = types.BoolValue(organization.AutoImplementChanges)
+	plan.ExecutionMode = types.StringValue(organization.Settings.ExecutionMode)
+	plan.AgentsEnabled = types.BoolValue(organization.Settings.AgentsEnabled)
+	plan.DriftDetectionEnabled = types.BoolValue(organization.Settings.DriftDetectionEnabled)
+	plan.RemedyDrift = types.BoolValue(organization.Settings.RemedyDrift)
+	plan.AutoImplementChanges = types.BoolValue(organization.Settings.AutoImplementChanges)
 	plan.ReviewBlockingSeverity = types.StringValue(reviewBlockingSeverity(organization))
-	plan.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.WorkspaceInterconnectionsEnabled)
+	plan.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.Settings.WorkspaceInterconnectionsEnabled)
 
-	if organization.ApprovalReminderIntervalHours != nil {
-		plan.ApprovalReminderIntervalHours = types.Int64Value(*organization.ApprovalReminderIntervalHours)
+	if organization.Settings.ApprovalReminderIntervalHours != nil {
+		plan.ApprovalReminderIntervalHours = types.Int64Value(*organization.Settings.ApprovalReminderIntervalHours)
 	} else {
 		plan.ApprovalReminderIntervalHours = types.Int64Null()
 	}
@@ -649,16 +661,16 @@ func (r *OrganizationResource) ImportState(ctx context.Context, req resource.Imp
 	data.Name = types.StringValue(organization.Name)
 	data.CreatedAt = types.StringValue(organization.CreatedAt.Format(time.RFC3339))
 	data.UpdatedAt = types.StringValue(organization.UpdatedAt.Format(time.RFC3339))
-	data.ExecutionMode = types.StringValue(strings.ToLower(organization.ExecutionMode))
-	data.AgentsEnabled = types.BoolValue(organization.AgentsEnabled)
-	data.DriftDetectionEnabled = types.BoolValue(organization.DriftDetectionEnabled)
-	data.RemedyDrift = types.BoolValue(organization.RemedyDrift)
-	data.AutoImplementChanges = types.BoolValue(organization.AutoImplementChanges)
+	data.ExecutionMode = types.StringValue(strings.ToLower(organization.Settings.ExecutionMode))
+	data.AgentsEnabled = types.BoolValue(organization.Settings.AgentsEnabled)
+	data.DriftDetectionEnabled = types.BoolValue(organization.Settings.DriftDetectionEnabled)
+	data.RemedyDrift = types.BoolValue(organization.Settings.RemedyDrift)
+	data.AutoImplementChanges = types.BoolValue(organization.Settings.AutoImplementChanges)
 	data.ReviewBlockingSeverity = types.StringValue(reviewBlockingSeverity(organization))
-	data.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.WorkspaceInterconnectionsEnabled)
+	data.WorkspaceInterconnectionsEnabled = types.BoolValue(organization.Settings.WorkspaceInterconnectionsEnabled)
 
-	if organization.ApprovalReminderIntervalHours != nil {
-		data.ApprovalReminderIntervalHours = types.Int64Value(*organization.ApprovalReminderIntervalHours)
+	if organization.Settings.ApprovalReminderIntervalHours != nil {
+		data.ApprovalReminderIntervalHours = types.Int64Value(*organization.Settings.ApprovalReminderIntervalHours)
 	} else {
 		data.ApprovalReminderIntervalHours = types.Int64Null()
 	}

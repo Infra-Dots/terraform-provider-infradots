@@ -254,9 +254,9 @@ func (d *OrganizationDataSource) mapOrganizationToModel(ctx context.Context, dat
 	data.Name = types.StringValue(apiResp.Name)
 	data.CreatedAt = types.StringValue(apiResp.CreatedAt.Format(time.RFC3339))
 	data.UpdatedAt = types.StringValue(apiResp.UpdatedAt.Format(time.RFC3339))
-	data.ExecutionMode = types.StringValue(apiResp.ExecutionMode)
-	data.AgentsEnabled = types.BoolValue(apiResp.AgentsEnabled)
-	data.AgentPoolID = types.StringPointerValue(apiResp.AgentPool)
+	data.ExecutionMode = types.StringValue(apiResp.Settings.ExecutionMode)
+	data.AgentsEnabled = types.BoolValue(apiResp.Settings.AgentsEnabled)
+	data.AgentPoolID = types.StringPointerValue(apiResp.Settings.AgentPool)
 
 	// Map members
 	members := make([]OrganizationMemberModel, 0, len(apiResp.Members))
