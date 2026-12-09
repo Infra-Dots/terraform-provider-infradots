@@ -39,10 +39,12 @@ func (m *MockRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 			"subscription": {},
 			"tags": {},
 			"teams": [{"name": "devops"}],
-			"execution_mode": "remote",
-			"agents_enabled": true,
-			"workspace_interconnections_enabled": false,
-			"approval_reminder_interval_hours": 1
+			"settings": {
+				"execution_mode": "remote",
+				"agents_enabled": true,
+				"workspace_interconnections_enabled": false,
+				"approval_reminder_interval_hours": 1
+			}
 		}`
 		resp.StatusCode = http.StatusCreated
 		resp.Body = io.NopCloser(strings.NewReader(jsonResp))
@@ -60,11 +62,13 @@ func (m *MockRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 			"subscription": {},
 			"tags": {},
 			"teams": [{"name": "devops"}],
-			"execution_mode": "remote",
-			"agents_enabled": true,
-			"workspace_interconnections_enabled": true,
-			"review_blocking_severity": "blocker",
-			"approval_reminder_interval_hours": 1
+			"settings": {
+				"execution_mode": "remote",
+				"agents_enabled": true,
+				"workspace_interconnections_enabled": true,
+				"review_blocking_severity": "blocker",
+				"approval_reminder_interval_hours": 1
+			}
 		}`
 		resp.Body = io.NopCloser(strings.NewReader(jsonResp))
 		return resp, nil
@@ -81,10 +85,12 @@ func (m *MockRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 			"subscription": {},
 			"tags": {},
 			"teams": [{"name": "devops"}],
-			"execution_mode": "remote",
-			"agents_enabled": true,
-			"workspace_interconnections_enabled": false,
-			"approval_reminder_interval_hours": 1
+			"settings": {
+				"execution_mode": "remote",
+				"agents_enabled": true,
+				"workspace_interconnections_enabled": false,
+				"approval_reminder_interval_hours": 1
+			}
 		}`
 		resp.Body = io.NopCloser(strings.NewReader(jsonResp))
 		return resp, nil
@@ -101,9 +107,11 @@ func (m *MockRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 			"subscription": {},
 			"tags": {},
 			"teams": [{"name": "devops"}],
-			"execution_mode": "remote",
-			"agents_enabled": true,
-			"approval_reminder_interval_hours": 1
+			"settings": {
+				"execution_mode": "remote",
+				"agents_enabled": true,
+				"approval_reminder_interval_hours": 1
+			}
 		}]`
 		resp.Body = io.NopCloser(strings.NewReader(jsonResp))
 		return resp, nil
@@ -120,11 +128,13 @@ func (m *MockRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 			"subscription": {},
 			"tags": {},
 			"teams": [{"name": "devops"}],
-			"execution_mode": "Local",
-			"agents_enabled": false,
-			"workspace_interconnections_enabled": true,
-			"review_blocking_severity": "nit",
-			"approval_reminder_interval_hours": 8
+			"settings": {
+				"execution_mode": "Local",
+				"agents_enabled": false,
+				"workspace_interconnections_enabled": true,
+				"review_blocking_severity": "nit",
+				"approval_reminder_interval_hours": 8
+			}
 		}`
 		resp.Body = io.NopCloser(strings.NewReader(jsonResp))
 		return resp, nil
