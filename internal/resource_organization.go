@@ -47,15 +47,15 @@ type OrganizationResourceModel struct {
 }
 
 type OrganizationAPIResponse struct {
-	ID                               string         `json:"id"`
-	Name                             string         `json:"name"`
-	Members                          []Member       `json:"members"`
-	CreatedAt                        time.Time      `json:"created_at"`
-	UpdatedAt                        time.Time      `json:"updated_at"`
-	Subscription                     map[string]any `json:"subscription"`
-	Tags                             map[string]any `json:"tags"`
-	Teams                            []Team         `json:"teams"`
-	Settings                         OrganizationSettingsAPI `json:"settings"`
+	ID           string                  `json:"id"`
+	Name         string                  `json:"name"`
+	Members      []Member                `json:"members"`
+	CreatedAt    time.Time               `json:"created_at"`
+	UpdatedAt    time.Time               `json:"updated_at"`
+	Subscription map[string]any          `json:"subscription"`
+	Tags         map[string]any          `json:"tags"`
+	Teams        []Team                  `json:"teams"`
+	Settings     OrganizationSettingsAPI `json:"settings"`
 }
 
 // OrganizationSettingsAPI is the configuration object the API nests under "settings".
