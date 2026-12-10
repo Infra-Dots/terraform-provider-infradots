@@ -13,9 +13,6 @@ jobs:
   integration-tests:
     name: Integration Tests
     runs-on: ubuntu-latest
-    # Required reviewer gate: this job holds a real InfraDots org token, and a
-    # pull_request job runs the PR's own workflow file — without the gate, any PR
-    # could exfiltrate the token. Secrets live on this environment, not the repo.
     environment: integration
 
     steps:
