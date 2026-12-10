@@ -11,9 +11,6 @@ permissions:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
-    # Required reviewer gate: a pushed v* tag alone must not be able to mint a signed
-    # release (the HashiCorp 2026-12 incident class). Signing secrets live on this
-    # environment, not the repo.
     environment: release
     steps:
     - name: Checkout
